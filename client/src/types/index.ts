@@ -1,3 +1,6 @@
+/** What happens to sales achievement above the monthly target. */
+export type ExtraAchievementOption = 'carry_forward' | 'commission';
+
 export interface User {
   codeNo: string;
   firstName: string;
@@ -124,6 +127,12 @@ export interface MonthlyPaysheet {
   remainingTarget?: number;
   remainingSalary?: number;
   annualTargetCompleted?: boolean;
+  /** Sales: achievement above this month's target. */
+  extraAchievement?: number;
+  /** Sales: Option A "carry_forward" (default) or Option B "commission". */
+  extraAchievementOption?: ExtraAchievementOption;
+  /** Sales, Option B: extra commission typed in by the user, taken from the annual salary. */
+  extraCommission?: number;
 
   // Status
   status?: 'active' | 'delete';

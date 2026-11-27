@@ -23,6 +23,7 @@ export default function PaySheet({ paysheet, employee, size = 'a5' }: PaySheetPr
     otherOffers: paysheet.otherOffer || 0,
     generalAllowance: paysheet.generalAllowance || 0,
     customEarning: paysheet.customEarningAmount || 0,
+    extraCommission: paysheet.extraCommission || 0,
   };
 
   const customEarningLabel = paysheet.customEarningName || 'Custom Earning';
@@ -42,7 +43,8 @@ export default function PaySheet({ paysheet, employee, size = 'a5' }: PaySheetPr
     earnings.fuelAllowance +
     earnings.otherOffers +
     earnings.generalAllowance +
-    earnings.customEarning
+    earnings.customEarning +
+    earnings.extraCommission
   );
 
   const totalDeductions =
@@ -163,6 +165,9 @@ export default function PaySheet({ paysheet, employee, size = 'a5' }: PaySheetPr
       )}
       {earnings.customEarning > 0 && (
         <DataItem label={customEarningLabel} amount={earnings.customEarning} ds={ds} />
+      )}
+      {earnings.extraCommission > 0 && (
+        <DataItem label="Extra Commission" amount={earnings.extraCommission} ds={ds} alt />
       )}
 
       {/* ── GROSS SALARY ── */}

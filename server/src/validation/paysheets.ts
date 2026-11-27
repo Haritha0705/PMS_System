@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { SALES_BASED_ROLES, NON_TARGET_ROLES } from '../engine/salary-calculator';
+import { EXTRA_ACHIEVEMENT_OPTIONS, type SALES_BASED_ROLES, type NON_TARGET_ROLES } from '../engine/salary-calculator';
 
 // ── Shared primitives ─────────────────────────────────────────
 
@@ -50,6 +50,20 @@ const hoursSchema = z.number().int().min(0).max(744, 'Cannot exceed 744 hours in
 
 const minutesSchema = z.number().int().min(0).max(59, 'Minutes must be 0–59');
 
+const extraOptionSchema = z.enum(
+  EXTRA_ACHIEVEMENT_OPTIONS,
+  `extraAchievementOption must be one of: ${EXTRA_ACHIEVEMENT_OPTIONS.join(', ')}`
+);
+
+/** Option B's commission is only valid when Option B is chosen. */
+const commissionNeedsOptionB: [
+  (d: { extraAchievementOption?: string; extraCommission?: number }) => boolean,
+  { message: string; path: string[] },
+] = [
+  (d) => (d.extraCommission ?? 0) === 0 || d.extraAchievementOption === 'commission',
+  { message: 'extraCommission can only be set when extraAchievementOption is "commission"', path: ['extraCommission'] },
+];
+
 const mosSchema = z
   .number()
   .int('monthsOfService must be a whole number')
@@ -77,7 +91,9 @@ export const calculatePaysheetSchema = z.object({
   customEarningAmount:  moneySchema.default(0),
   customDeductionName:  z.string().max(200).default(''),
   customDeductionAmount: moneySchema.default(0),
-}).refine(
+  extraAchievementOption: extraOptionSchema.default('carry_forward'),
+  extraCommission:      moneySchema.default(0),
+}).refine(...commissionNeedsOptionB).refine(
   (d) => d.customEarningAmount === 0 || d.customEarningName.trim().length > 0,
   { message: 'customEarningName is required when customEarningAmount is set', path: ['customEarningName'] }
 ).refine(
@@ -106,7 +122,9 @@ export const createPaysheetSchema = z.object({
   customEarningAmount:  moneySchema.default(0),
   customDeductionName:  z.string().max(200).default(''),
   customDeductionAmount: moneySchema.default(0),
-}).refine(
+  extraAchievementOption: extraOptionSchema.default('carry_forward'),
+  extraCommission:      moneySchema.default(0),
+}).refine(...commissionNeedsOptionB).refine(
   (d) => d.customEarningAmount === 0 || d.customEarningName.trim().length > 0,
   { message: 'customEarningName is required when customEarningAmount is set', path: ['customEarningName'] }
 ).refine(
@@ -131,6 +149,8 @@ export const updatePaysheetSchema = z.object({
   customEarningAmount:   moneySchema.optional(),
   customDeductionName:   z.string().max(200).optional(),
   customDeductionAmount: moneySchema.optional(),
+  extraAchievementOption: extraOptionSchema.optional(),
+  extraCommission:       moneySchema.optional(),
 }).refine(
   (d) => {
     const amt = d.customEarningAmount ?? 0;

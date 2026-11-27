@@ -126,6 +126,11 @@ model MonthlyPaysheet {
   remainingTarget       Decimal @default(0) @map("remaining_target") @db.Decimal(15, 2)
   remainingSalary       Decimal @default(0) @map("remaining_salary") @db.Decimal(15, 2)
   annualTargetCompleted Boolean @default(false) @map("annual_target_completed")
+  // Achievement above this month's target, and what was done with it:
+  // "carry_forward" (Option A) or "commission" (Option B — extraCommission paid, taken from the annual salary)
+  extraAchievement       Decimal @default(0) @map("extra_achievement") @db.Decimal(15, 2)
+  extraAchievementOption String  @default("carry_forward") @map("extra_achievement_option") @db.VarChar(20)
+  extraCommission        Decimal @default(0) @map("extra_commission") @db.Decimal(12, 2)
 
   status    String   @default("active") @db.VarChar(20)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()

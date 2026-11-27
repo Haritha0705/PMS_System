@@ -4,7 +4,7 @@ import { userService } from '../services/userService';
 import { ROLE_NAME_TO_CODE, ROLE_CODE_TO_NAME } from '../constants/roleSalaries';
 import { SALES_CONFIG, NON_TARGET_CONFIG, isSalesRole } from '../constants/salaryConfig';
 import { formatCurrency, currentMonth } from '../utils/format';
-import type { User, MonthlyPaysheet } from '../types';
+import type { User, MonthlyPaysheet, ExtraAchievementOption } from '../types';
 import { showToast } from './Toast';
 
 interface MonthlyPaysheetFormProps {
@@ -19,7 +19,7 @@ const parseFormattedNumber = (value: string): number => {
   return parseFloat(cleaned) || 0;
 };
 
-const AMOUNT_FIELDS = ['achieve', 'allowance', 'welfare', 'otherOffer', 'customEarningAmount', 'customDeductionAmount'];
+const AMOUNT_FIELDS = ['achieve', 'allowance', 'welfare', 'otherOffer', 'customEarningAmount', 'customDeductionAmount', 'extraCommission'];
 
 // Role codes grouped for the dropdown
 const SALES_ROLE_CODES = Object.keys(SALES_CONFIG);
@@ -36,7 +36,7 @@ export function MonthlyPaysheetForm({
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [remaining, setRemaining] = useState<{ key: string; target: number; salary: number } | null>(null);
+  const [remaining, setRemaining] = useState<{ key: string; target: number; salary: number; extra: number } | null>(null);
   const [formData, setFormData] = useState<Partial<MonthlyPaysheet>>({
     codeNo: initialData?.codeNo || '',
     payMonth: initialData?.payMonth || currentMonth(),
@@ -54,6 +54,8 @@ export function MonthlyPaysheetForm({
     customEarningAmount: initialData?.customEarningAmount || 0,
     customDeductionName: initialData?.customDeductionName || '',
     customDeductionAmount: initialData?.customDeductionAmount || 0,
+    extraAchievementOption: initialData?.extraAchievementOption || 'carry_forward',
+    extraCommission: initialData?.extraCommission || 0,
   });
 
   useEffect(() => {
@@ -93,18 +95,22 @@ export function MonthlyPaysheetForm({
 
   useEffect(() => {
     if (!remainingKey) return;
-    const { codeNo, payMonth, role, achieve } = formData;
+    const { codeNo, payMonth, role, achieve, extraAchievementOption, extraCommission } = formData;
+    const commission = extraAchievementOption === 'commission';
     let stale = false;
     const timer = setTimeout(async () => {
       try {
         const { calculation } = await paysheetService.calculatePaysheet({
           codeNo: codeNo!, payMonth: payMonth!, role: role!, achieve: Number(achieve) || 0,
+          extraAchievementOption: commission ? 'commission' : 'carry_forward',
+          extraCommission: commission ? Number(extraCommission) || 0 : 0,
         });
         if (!stale) {
           setRemaining({
             key: remainingKey,
             target: calculation.remainingTarget ?? 0,
             salary: calculation.remainingSalary ?? 0,
+            extra: calculation.extraAchievement ?? 0,
           });
         }
       } catch {
@@ -116,9 +122,12 @@ export function MonthlyPaysheetForm({
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- remainingKey covers codeNo, payMonth and role
-  }, [remainingKey, formData.achieve]);
+  }, [remainingKey, formData.achieve, formData.extraAchievementOption, formData.extraCommission]);
 
   const currentRemaining = remaining?.key === remainingKey ? remaining : null;
+  // The A/B choice only applies when the achievement is above this month's target
+  const hasExtra = (currentRemaining?.extra ?? 0) > 0;
+  const payAsCommission = hasExtra && formData.extraAchievementOption === 'commission';
 
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
@@ -214,6 +223,11 @@ export function MonthlyPaysheetForm({
       errs.customEarningName = 'Name required when amount is set';
     }
 
+    // Option B: the extra commission must be typed in
+    if (payAsCommission && !(Number(formData.extraCommission) > 0)) {
+      errs.extraCommission = 'Enter the extra commission amount';
+    }
+
     // Custom deduction: if amount > 0, name is required
     const cdAmt = Number(formData.customDeductionAmount) || 0;
     if (cdAmt > 0 && !formData.customDeductionName?.trim()) {
@@ -234,6 +248,13 @@ export function MonthlyPaysheetForm({
     }
 
     const submitData = { ...formData };
+    // No extra above target (or not a sales role) → Option A, no commission
+    const sales = !!formData.role && isSalesRole(formData.role);
+    const keepChoice = sales && (currentRemaining ? hasExtra : formData.extraAchievementOption === 'commission');
+    if (!keepChoice || submitData.extraAchievementOption !== 'commission') {
+      submitData.extraAchievementOption = 'carry_forward';
+      submitData.extraCommission = 0;
+    }
     AMOUNT_FIELDS.forEach((field) => {
       const val = submitData[field as keyof typeof submitData];
       if (typeof val === 'string') {
@@ -437,6 +458,71 @@ export function MonthlyPaysheetForm({
               />
             </div>
           </div>
+        </div>
+      )}
+
+      {formData.role && isSalesRole(formData.role) && (
+        <div style={{ borderTop: '1px solid var(--neutral-700)', paddingTop: 16, marginTop: 8 }}>
+          <h3 style={{ marginBottom: 16, fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
+            Extra Above Monthly Target
+          </h3>
+          <div className="form-row">
+            <div className="form-group">
+              <label>Extra Achievement Amount</label>
+              <input
+                type="text"
+                className="form-input"
+                value={currentRemaining ? formatCurrency(currentRemaining.extra) : '—'}
+                disabled
+              />
+            </div>
+
+            {hasExtra && (
+              <div className="form-group">
+                <label htmlFor="extraAchievementOption">Extra Amount Handling</label>
+                <select
+                  id="extraAchievementOption"
+                  className="form-select"
+                  name="extraAchievementOption"
+                  value={formData.extraAchievementOption || 'carry_forward'}
+                  onChange={(e) => {
+                    const option = e.target.value as ExtraAchievementOption;
+                    setFormData((prev) => ({ ...prev, extraAchievementOption: option }));
+                    setErrors((prev) => ({ ...prev, extraCommission: '' }));
+                  }}
+                >
+                  <option value="carry_forward">Option A — Carry forward to next month</option>
+                  <option value="commission">Option B — Pay as extra commission</option>
+                </select>
+              </div>
+            )}
+
+            {payAsCommission && (
+              <div className="form-group">
+                <label htmlFor="extraCommission">
+                  Extra Commission Amount <span style={{ color: 'var(--ruby-500)' }}>*</span>
+                </label>
+                <input
+                  id="extraCommission"
+                  type="number"
+                  inputMode='numeric'
+                  className="form-input"
+                  name="extraCommission"
+                  value={getAmountDisplayValue('extraCommission')}
+                  onChange={handleAmountChange}
+                  onBlur={handleAmountBlur}
+                  placeholder="0.00"
+                />
+                {errors.extraCommission && <div style={errorStyle}>{errors.extraCommission}</div>}
+              </div>
+            )}
+          </div>
+          {payAsCommission && (
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
+              The commission is added to earnings and deducted from the remaining annual salary.
+              The extra amount is not carried forward.
+            </div>
+          )}
         </div>
       )}
 

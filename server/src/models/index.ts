@@ -85,6 +85,12 @@ export interface MonthlyPaysheetDTO {
   remainingTarget?: number;
   remainingSalary?: number;
   annualTargetCompleted?: boolean;
+  /** Category A: achievement above this month's target. */
+  extraAchievement?: number;
+  /** Category A: Option A "carry_forward" (default) or Option B "commission". */
+  extraAchievementOption?: 'carry_forward' | 'commission';
+  /** Category A, Option B: extra commission typed in by the user, taken from the annual salary. */
+  extraCommission?: number;
 
   // Status
   status?: 'active' | 'delete';

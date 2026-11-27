@@ -3,7 +3,7 @@ import { ROLE_CODE_TO_NAME } from '../constants/roleSalaries';
 import {
   SALES_CONFIG,
   isSalesRole,
-  WORKING_DAYS_PER_MONTH,
+  noPayWorkingDays,
   TOTAL_MINUTES_PER_MONTH,
   EPF_EMPLOYEE_RATE,
   EPF_EMPLOYER_RATE,
@@ -100,6 +100,8 @@ export function buildBreakdownRows(ps: MonthlyPaysheet): BreakdownRow[] {
     const completed     = ps.annualTargetCompleted ?? false;
     const cycleNo       = ps.cycle                 ?? 0;
     const cycleMonth    = ps.cycleMonth            ?? 0;
+    const extraAch      = ps.extraAchievement      ?? 0;
+    const commission    = ps.extraAchievementOption === 'commission' ? (ps.extraCommission ?? 0) : 0;
     const refreshed     = completed || cycleMonth >= 12;
 
     rows.push({ kind: 'info',  step: 'Category',       formula: 'Category A — Sales / annual-cycle salary system', result: 'Cat A' });
@@ -147,7 +149,25 @@ export function buildBreakdownRows(ps: MonthlyPaysheet): BreakdownRow[] {
     rows.push({ kind: 'info', step: 'Total Achieved (Cycle)', formula: 'Achievement counted towards the annual target so far', result: rs(totalAch) });
     rows.push({ kind: 'info', step: 'Remaining Target',     formula: `${rs(cfg.annualTarget)} − ${rs(totalAch)}`,            result: rs(remTarget) });
     rows.push({ kind: 'info', step: 'Annual Salary',        formula: `${roleLabel} — salary for the 12-month cycle`,          result: rs(cfg.annualSalary) });
-    rows.push({ kind: 'info', step: 'Salary Paid (Cycle)',  formula: 'Salary earned so far in this cycle, including this month', result: rs(paidCycle) });
+    rows.push({
+      kind: 'calc', step: 'Extra Above Target',
+      formula: extraAch > 0
+        ? (ps.extraAchievementOption === 'commission'
+            ? 'Option B — paid as extra commission, not carried forward'
+            : 'Option A — carried forward to next month')
+        : 'Achievement did not exceed this month\'s target',
+      result: rs(extraAch),
+    });
+    if (ps.extraAchievementOption === 'commission') {
+      rows.push({ kind: 'input', step: 'Extra Commission', formula: 'Input — manually calculated commission, taken from the annual salary', result: rs(commission) });
+    }
+    rows.push({
+      kind: 'info', step: 'Salary Paid (Cycle)',
+      formula: commission > 0
+        ? 'Salary earned so far in this cycle, including this month and the extra commission'
+        : 'Salary earned so far in this cycle, including this month',
+      result: rs(paidCycle),
+    });
     rows.push({ kind: 'info', step: 'Remaining Salary',     formula: `${rs(cfg.annualSalary)} − ${rs(paidCycle)}`,           result: rs(remSalary) });
     rows.push({
       kind: 'calc', step: 'Carry Forward to Next Month',
@@ -206,7 +226,7 @@ export function buildBreakdownRows(ps: MonthlyPaysheet): BreakdownRow[] {
   rows.push({
     kind: 'deduction', step: 'No-pay Deduction',
     formula: nopay > 0
-      ? `( ${rs(basic)} ÷ ${WORKING_DAYS_PER_MONTH} days ) × ( ${nopay} days − 0.5 grace day )`
+      ? `( ${rs(basic)} ÷ ${noPayWorkingDays(role)} days ) × ( ${nopay} days − 0.5 grace day )`
       : 'No no-pay days → Rs. 0',
     result: nopayDed > 0 ? `− ${rs(nopayDed)}` : '0.00',
   });

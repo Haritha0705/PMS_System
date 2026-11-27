@@ -62,3 +62,25 @@ describe('buildBreakdownRows — annual target completed', () => {
     expect(row(rows, 'Salary Earned')?.formula).toBe('Annual target completed — remaining annual salary paid'));
   it('notes the new cycle', () => expect(row(rows, 'Annual Cycle')?.formula).toContain('new cycle starts next month'));
 });
+
+describe('buildBreakdownRows — change request Nov 2026', () => {
+  it('Watcher no-pay formula uses 30 days; other roles 25', () => {
+    const watcher = { ...base, role: 'WATCHER_LAND', basicSalary: 45_000, nopay: 3.5, nopayDeduction: 4_500 };
+    expect(row(buildBreakdownRows(watcher), 'No-pay Deduction')?.formula).toContain('÷ 30 days');
+    const coord = { ...base, role: 'COORD', basicSalary: 35_000, nopay: 3.5, nopayDeduction: 4_200 };
+    expect(row(buildBreakdownRows(coord), 'No-pay Deduction')?.formula).toContain('÷ 25 days');
+  });
+
+  it('Option A explains the extra is carried forward', () => {
+    const r = row(buildBreakdownRows({ ...base, extraAchievement: 50_000_000, extraAchievementOption: 'carry_forward' }), 'Extra Above Target');
+    expect(r?.formula).toContain('Option A');
+    expect(row(buildBreakdownRows(base), 'Extra Commission')).toBeUndefined();
+  });
+
+  it('Option B shows the extra commission and that it comes from the annual salary', () => {
+    const rows = buildBreakdownRows({ ...base, extraAchievement: 50_000_000, extraAchievementOption: 'commission', extraCommission: 25_000 });
+    expect(row(rows, 'Extra Above Target')?.formula).toContain('Option B');
+    expect(row(rows, 'Extra Commission')?.result).toContain('25,000.00');
+    expect(row(rows, 'Salary Paid (Cycle)')?.formula).toContain('extra commission');
+  });
+});

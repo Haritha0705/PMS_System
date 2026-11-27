@@ -3,6 +3,8 @@
 
 export const WORKING_DAYS_PER_MONTH = 25;
 export const TOTAL_MINUTES_PER_MONTH = 12_000; // 25 × 8 × 60
+/** Watcher roles work every day of the month — their no-pay daily rate is basic / 30. */
+export const WATCHER_WORKING_DAYS_PER_MONTH = 30;
 export const EPF_EMPLOYEE_RATE = 0.08;
 export const EPF_EMPLOYER_RATE = 0.12;
 export const ETF_RATE = 0.03;
@@ -27,6 +29,8 @@ export interface NonTargetRoleConfig {
   vehicleAllowance?: number;
   /** Flat monthly allowance, always paid in full — NOT tiered by attendance/achievement like Category A. */
   fuelAllowance?: number;
+  /** Days in the no-pay daily rate (basic / workingDays). Defaults to WORKING_DAYS_PER_MONTH (25). */
+  workingDays?: number;
 }
 
 export const SALES_CONFIG: Record<string, SalesRoleConfig> = {
@@ -46,7 +50,7 @@ export const NON_TARGET_CONFIG: Record<string, NonTargetRoleConfig> = {
   LAND_DEVELOPMENT_2:  { label: 'Land development 2',          basicSalary: 150_000 },
   SUPERVISOR_LAND_1:   { label: 'supervisor land 1',           basicSalary:  85_000 },
   SUPERVISOR_LAND_2:   { label: 'supervisor land 2',           basicSalary:  40_000 },
-  WATCHER_LAND:        { label: 'watcher land',                basicSalary:  45_000 },
+  WATCHER_LAND:        { label: 'watcher land',                basicSalary:  45_000, workingDays: WATCHER_WORKING_DAYS_PER_MONTH },
   EXEC_ASST_HR:        { label: 'Executive Assistant HR',      basicSalary:  35_000, fixedAllowance:   5_000 },
   EXEC_ASST_LAND:      { label: 'Executive Assistant Land',    basicSalary:  35_000, fixedAllowance:   5_000 },
   EXEC_GEM_1:          { label: 'Executive Gem 1',             basicSalary:  35_000, fixedAllowance:   5_000 },
@@ -65,4 +69,9 @@ export const NON_TARGET_CONFIG: Record<string, NonTargetRoleConfig> = {
 
 export function isSalesRole(role: string): boolean {
   return role in SALES_CONFIG;
+}
+
+/** Days used for the no-pay daily rate of a role (25, or 30 for Watcher). */
+export function noPayWorkingDays(role: string): number {
+  return NON_TARGET_CONFIG[role]?.workingDays ?? WORKING_DAYS_PER_MONTH;
 }

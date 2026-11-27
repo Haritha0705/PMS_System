@@ -243,3 +243,72 @@ describe('MonthlyPaysheetForm — remaining annual amounts', () => {
     expect(target.value).toBe('—');
   });
 });
+
+describe('MonthlyPaysheetForm — extra above monthly target (Option A / B)', () => {
+  const salesUser = { ...fakeUser, codeNo: 'S001', role: 'Project Manager', designation: 'Project Manager' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListUsers.mockResolvedValue({ users: [fakeUser, salesUser] });
+    mockCreatePaysheet.mockResolvedValue({ id: 'new1' });
+  });
+
+  async function openForSales(extra: number) {
+    mockCalculatePaysheet.mockResolvedValue({
+      message: 'ok',
+      calculation: { remainingTarget: 16_000_000, remainingSalary: 1_650_000, extraAchievement: extra },
+    });
+    render(<MonthlyPaysheetForm />);
+    await screen.findByText(/Project Manager/, { selector: 'option[value="PM"]' });
+    fireEvent.change(screen.getByPlaceholderText('Enter employee code'), { target: { value: 'S001' } });
+    const extraInput = screen.getByText('Extra Achievement Amount').parentElement!.querySelector('input')!;
+    await waitFor(() => expect(extraInput.value).toMatch(extra > 0 ? /500,000\.00/ : /0\.00/));
+    return extraInput;
+  }
+
+  it('shows the extra amount separately as a read-only field', async () => {
+    const extraInput = await openForSales(500_000);
+    expect(extraInput).toBeDisabled();
+  });
+
+  it('hides the A/B choice when nothing is above target, and submits Option A', async () => {
+    await openForSales(0);
+    expect(screen.queryByLabelText('Extra Amount Handling')).not.toBeInTheDocument();
+    fireEvent.submit(document.querySelector('form')!);
+    await waitFor(() => expect(mockCreatePaysheet).toHaveBeenCalledWith(
+      expect.objectContaining({ extraAchievementOption: 'carry_forward', extraCommission: 0 })
+    ));
+  });
+
+  it('defaults to Option A (carry forward) with no commission field', async () => {
+    await openForSales(500_000);
+    expect(screen.getByLabelText('Extra Amount Handling')).toHaveValue('carry_forward');
+    expect(screen.queryByLabelText(/Extra Commission Amount/)).not.toBeInTheDocument();
+  });
+
+  it('Option B shows the commission field, requires it, and submits it', async () => {
+    await openForSales(500_000);
+    fireEvent.change(screen.getByLabelText('Extra Amount Handling'), { target: { value: 'commission' } });
+    const commission = screen.getByLabelText(/Extra Commission Amount/);
+    expect(screen.getByText(/deducted from the remaining annual salary/)).toBeInTheDocument();
+
+    fireEvent.submit(document.querySelector('form')!);
+    expect(await screen.findByText('Enter the extra commission amount')).toBeInTheDocument();
+    expect(mockCreatePaysheet).not.toHaveBeenCalled();
+
+    fireEvent.change(commission, { target: { value: '25000' } });
+    fireEvent.submit(document.querySelector('form')!);
+    await waitFor(() => expect(mockCreatePaysheet).toHaveBeenCalledWith(
+      expect.objectContaining({ extraAchievementOption: 'commission', extraCommission: 25_000 })
+    ));
+  });
+
+  it('sends the chosen option to the preview so the remaining salary reflects it', async () => {
+    await openForSales(500_000);
+    fireEvent.change(screen.getByLabelText('Extra Amount Handling'), { target: { value: 'commission' } });
+    fireEvent.change(screen.getByLabelText(/Extra Commission Amount/), { target: { value: '25000' } });
+    await waitFor(() => expect(mockCalculatePaysheet).toHaveBeenLastCalledWith(
+      expect.objectContaining({ extraAchievementOption: 'commission', extraCommission: 25_000 })
+    ));
+  });
+});

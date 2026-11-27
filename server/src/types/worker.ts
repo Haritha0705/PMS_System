@@ -19,6 +19,8 @@ export interface PayslipEmployee {
   otherOffer: number;
   customEarningName: string;
   customEarningAmount: number;
+  /** Sales (Category A), Option B: extra commission paid this month. */
+  extraCommission: number;
   grossSalary: number;
   epfEmployee: number;
   epfEmployer: number;

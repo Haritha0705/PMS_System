@@ -138,6 +138,7 @@ export default async function exportRoutes(fastify: FastifyInstance): Promise<vo
             fuelAllowance: record.fuelAllowance || 0, generalAllowance: record.generalAllowance || 0,
             orc: record.orc || 0, otherOffer: record.otherOffer || 0,
             customEarningName: record.customEarningName || '', customEarningAmount: record.customEarningAmount || 0,
+            extraCommission: record.extraCommission || 0,
             grossSalary: record.grossSalary || 0,
           },
           deductions: {

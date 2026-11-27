@@ -177,6 +177,7 @@ export function renderPayslipHTML(emp: PayslipEmployee): string {
   ${row('General Offer', emp.generalAllowance, true)}
   ${row('Other Offers', emp.otherOffer, true)}
   ${emp.customEarningAmount > 0 ? row(emp.customEarningName || 'Custom Earning', emp.customEarningAmount) : ''}
+  ${emp.extraCommission > 0 ? row('Extra Commission', emp.extraCommission, true) : ''}
 
   <div class="total"><span>Gross Offer</span><span class="amt">${fmt(emp.grossSalary)}</span></div>
 

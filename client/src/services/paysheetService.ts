@@ -31,6 +31,7 @@ export const paysheetService = {
   /** Preview without saving. Sales roles continue from the employee's previous month. */
   async calculatePaysheet(
     data: Pick<MonthlyPaysheet, 'codeNo' | 'payMonth' | 'role' | 'achieve'>
+      & Partial<Pick<MonthlyPaysheet, 'extraAchievementOption' | 'extraCommission'>>
   ): Promise<{ message: string; calculation: Partial<MonthlyPaysheet> }> {
     try {
       const response = await api.post('/paysheets/calculate', data);

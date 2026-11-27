@@ -243,6 +243,9 @@ function toPaysheet(row: PrismaMonthlyPaysheet): MonthlyPaysheetDTO {
     remainingTarget:      d(row.remainingTarget),
     remainingSalary:      d(row.remainingSalary),
     annualTargetCompleted: row.annualTargetCompleted,
+    extraAchievement:     d(row.extraAchievement),
+    extraAchievementOption: row.extraAchievementOption === 'commission' ? 'commission' : 'carry_forward',
+    extraCommission:      d(row.extraCommission),
     status:               (row.status as 'active' | 'delete') || 'active',
     createdAt:            row.createdAt.toISOString(),
     updatedAt:            row.updatedAt.toISOString(),
@@ -261,6 +264,9 @@ function cycleFields(ps: MonthlyPaysheetDTO) {
     remainingTarget:       ps.remainingTarget ?? 0,
     remainingSalary:       ps.remainingSalary ?? 0,
     annualTargetCompleted: ps.annualTargetCompleted ?? false,
+    extraAchievement:      ps.extraAchievement ?? 0,
+    extraAchievementOption: ps.extraAchievementOption ?? 'carry_forward',
+    extraCommission:       ps.extraCommission ?? 0,
   };
 }
 

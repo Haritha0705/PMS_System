@@ -19,6 +19,7 @@ import {
   isSalesRole,
   initialSalesState,
   type EmployeePerformance,
+  type ExtraAchievementOption,
   type PaysheetInput,
   type PaysheetResult,
   type SalesRole,
@@ -31,6 +32,9 @@ export interface PaysheetFields {
   nopay: number; lateHours: number; lateMinutes: number;
   welfare: number; epfAvailability: boolean;
   customEarningAmount: number; customDeductionAmount: number;
+  /** Category A only — defaults to Option A (carry forward). */
+  extraAchievementOption?: ExtraAchievementOption;
+  extraCommission?: number;
 }
 
 export function buildPaysheetInput(
@@ -48,7 +52,12 @@ export function buildPaysheetInput(
     customDeductionAmount: fields.customDeductionAmount,
   };
   if (isSalesRole(roleCode)) {
-    return { ...common, achievementAmount: fields.achieve, generalAllowance: fields.allowance, previousState };
+    const extraAchievementOption = fields.extraAchievementOption ?? 'carry_forward';
+    return {
+      ...common, achievementAmount: fields.achieve, generalAllowance: fields.allowance, previousState,
+      extraAchievementOption,
+      extraCommission: extraAchievementOption === 'commission' ? (fields.extraCommission ?? 0) : 0,
+    };
   }
   return common;
 }
@@ -67,6 +76,9 @@ export function toPaysheetFields(result: PaysheetResult): Partial<MonthlyPayshee
     remainingTarget: result.remainingTarget ?? 0,
     remainingSalary: result.remainingSalary ?? 0,
     annualTargetCompleted: result.annualTargetCompleted ?? false,
+    extraAchievement: result.extraAchievement ?? 0,
+    extraAchievementOption: result.extraAchievementOption ?? 'carry_forward',
+    extraCommission: result.extraCommission ?? 0,
   };
 }
 
@@ -116,6 +128,8 @@ function fieldsOf(ps: MonthlyPaysheetDTO): PaysheetFields {
     welfare: ps.welfare, epfAvailability: ps.epfAvailability,
     customEarningAmount: ps.customEarningAmount ?? 0,
     customDeductionAmount: ps.customDeductionAmount ?? 0,
+    extraAchievementOption: ps.extraAchievementOption ?? 'carry_forward',
+    extraCommission: ps.extraCommission ?? 0,
   };
 }
 

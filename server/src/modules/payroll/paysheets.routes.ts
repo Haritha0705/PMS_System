@@ -56,6 +56,7 @@ export default async function paysheetRoutes(fastify: FastifyInstance): Promise<
         nopay: d.nopay, lateHours: d.lateHours, lateMinutes: d.lateMinutes,
         welfare: d.welfare, epfAvailability: d.epfAvailability,
         customEarningAmount: d.customEarningAmount, customDeductionAmount: d.customDeductionAmount,
+        extraAchievementOption: d.extraAchievementOption, extraCommission: d.extraCommission,
       }, previousState);
 
       const { nextState: _next, ...result }: PaysheetResult = calculatePaysheet(input);
@@ -214,6 +215,7 @@ export default async function paysheetRoutes(fastify: FastifyInstance): Promise<
         nopay: d.nopay, lateHours: d.lateHours, lateMinutes: d.lateMinutes,
         welfare: d.welfare, epfAvailability: d.epfAvailability,
         customEarningAmount: d.customEarningAmount, customDeductionAmount: d.customDeductionAmount,
+        extraAchievementOption: d.extraAchievementOption, extraCommission: d.extraCommission,
       }, previousState);
       const calculated = toPaysheetFields(calculatePaysheet(input));
       const now = new Date().toISOString();
@@ -336,11 +338,20 @@ export default async function paysheetRoutes(fastify: FastifyInstance): Promise<
       const customEarningAmount  = d.customEarningAmount  ?? existing.customEarningAmount  ?? 0;
       const customDeductionName  = d.customDeductionName  ?? existing.customDeductionName  ?? '';
       const customDeductionAmount = d.customDeductionAmount ?? existing.customDeductionAmount ?? 0;
+      const extraAchievementOption = d.extraAchievementOption ?? existing.extraAchievementOption ?? 'carry_forward';
+      // Switching back to Option A drops the commission unless a new one is sent
+      const extraCommission = extraAchievementOption === 'commission'
+        ? (d.extraCommission ?? existing.extraCommission ?? 0)
+        : (d.extraCommission ?? 0);
+      if (extraCommission > 0 && extraAchievementOption !== 'commission') {
+        return reply.code(400).send({ error: 'extraCommission: extraCommission can only be set when extraAchievementOption is "commission"' });
+      }
 
       const previousState = await getPreviousState(existing.codeNo, existing.payMonth, existing.role);
       const input = buildPaysheetInput(existing.role, roleConfig, {
         achieve, allowance, otherOffer, nopay, lateHours, lateMinutes,
         welfare, epfAvailability, customEarningAmount, customDeductionAmount,
+        extraAchievementOption, extraCommission,
       }, previousState);
       const calculated = toPaysheetFields(calculatePaysheet(input));
 

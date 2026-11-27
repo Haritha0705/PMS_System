@@ -6,6 +6,8 @@
 export const WORKING_DAYS_PER_MONTH = 25;
 export const WORKING_HOURS_PER_DAY = 8;
 export const TOTAL_MINUTES_PER_MONTH = 12_000; // 25 × 8 × 60
+/** Watcher roles work every day of the month — their no-pay daily rate is basic / 30. */
+export const WATCHER_WORKING_DAYS_PER_MONTH = 30;
 
 export const EPF_EMPLOYEE_RATE = 0.08;
 export const EPF_EMPLOYER_RATE = 0.12;
@@ -89,6 +91,21 @@ export interface EmployeePerformance {
   carryForward: number;     // extra achievement carried to next month
 }
 
+/**
+ * Category A: what happens to the achievement above this month's target.
+ *   carry_forward — Option A (default): carried forward to next month's target.
+ *   commission    — Option B: paid as a manually entered extra commission, which is
+ *                   deducted from the remaining annual salary; nothing is carried forward.
+ */
+export const EXTRA_ACHIEVEMENT_OPTIONS = ["carry_forward", "commission"] as const;
+export type ExtraAchievementOption = (typeof EXTRA_ACHIEVEMENT_OPTIONS)[number];
+
+export interface ExtraCommissionChoice {
+  option: ExtraAchievementOption;
+  /** Option B only — commission typed in by the user (not calculated). */
+  commission: number;
+}
+
 export interface MonthlyResult {
   role: SalesRole;
   month: number;
@@ -102,6 +119,8 @@ export interface MonthlyResult {
   actualAchievement: number;
   achievementPercentage: number;
   extraAchievement: number;
+  extraAchievementOption: ExtraAchievementOption;
+  extraCommission: number;
 
   monthlySalary: number;
   salaryEarned: number;
@@ -139,6 +158,8 @@ export interface NonTargetRoleConfig {
   vehicleAllowance?: number;
   /** Flat monthly allowance, always paid in full — NOT tiered by attendance/achievement like Category A. */
   fuelAllowance?: number;
+  /** Days in the no-pay daily rate (basic / workingDays). Defaults to WORKING_DAYS_PER_MONTH (25). */
+  workingDays?: number;
 }
 
 export const NON_TARGET_CONFIG: Record<NonTargetRole, NonTargetRoleConfig> = {
@@ -150,7 +171,7 @@ export const NON_TARGET_CONFIG: Record<NonTargetRole, NonTargetRoleConfig> = {
   LAND_DEVELOPMENT_2:  { label: "Land development 2",          basicSalary:  150_000 },
   SUPERVISOR_LAND_1:   { label: "supervisor land 1",           basicSalary:  85_000 },
   SUPERVISOR_LAND_2:   { label: "supervisor land 2",           basicSalary:  40_000 },
-  WATCHER_LAND:        { label: "watcher land",                basicSalary:  45_000 },
+  WATCHER_LAND:        { label: "watcher land",                basicSalary:  45_000, workingDays: WATCHER_WORKING_DAYS_PER_MONTH },
   EXEC_ASST_HR:        { label: "Executive Assistant HR",      basicSalary:  35_000, fixedAllowance:   5_000 },
   EXEC_ASST_LAND:      { label: "Executive Assistant Land",    basicSalary:  35_000, fixedAllowance:   5_000 },
   EXEC_GEM_1:          { label: "Executive Gem 1",             basicSalary:  35_000, fixedAllowance:   5_000 },
@@ -184,6 +205,10 @@ export interface PaysheetInput {
   epfAvailability: boolean;
   customEarningAmount?: number;
   customDeductionAmount?: number;
+  /** Category A only — Option A (carry forward, default) or Option B (extra commission). */
+  extraAchievementOption?: ExtraAchievementOption;
+  /** Category A, Option B only — extra commission typed in by the user. */
+  extraCommission?: number;
 }
 
 export interface PaysheetResult {
@@ -197,6 +222,11 @@ export interface PaysheetResult {
   achievementPct?: number;
   orc?: number;
   customEarningAmount?: number;
+  /** Category A: achievement above this month's target. */
+  extraAchievement?: number;
+  extraAchievementOption?: ExtraAchievementOption;
+  /** Category A, Option B: extra commission paid this month (deducted from the annual salary). */
+  extraCommission?: number;
   grossSalary: number;
   nopayDeduction: number;
   lateDeduction: number;
@@ -250,7 +280,8 @@ export function getRoleConfig(role: string): SalesRoleConfig | NonTargetRoleConf
 export function calculateMonthlySalary(
   role: SalesRole,
   actualAchievement: number,
-  previous: EmployeePerformance
+  previous: EmployeePerformance,
+  extra: ExtraCommissionChoice = { option: "carry_forward", commission: 0 }
 ): MonthlyResult {
   const config = SALES_CONFIG[role];
   if (!config) throw new Error(`Unknown sales role: ${role}`);
@@ -263,6 +294,11 @@ export function calculateMonthlySalary(
   }
   if (!Number.isInteger(previous.cycleMonth) || previous.cycleMonth < 0 || previous.cycleMonth >= 12) {
     throw new Error("Invalid cycle month");
+  }
+  const payCommission = extra.option === "commission";
+  const extraCommission = payCommission ? extra.commission : 0;
+  if (!Number.isFinite(extraCommission) || extraCommission < 0) {
+    throw new Error("Invalid extra commission amount");
   }
 
   const { annualTarget, monthlyTarget, annualSalary, monthlySalary } = config;
@@ -309,10 +345,12 @@ export function calculateMonthlySalary(
     ? Math.max(0, actualAchievement - remainingTarget)
     : Math.max(0, actualAchievement - adjustedTarget);
 
-  const carryForward = annualTargetCompleted ? extraAchievement : unusedPreviousCarry + extraAchievement;
+  // Option B pays the extra as commission instead, so it is not also carried forward.
+  const extraCarried = payCommission ? 0 : extraAchievement;
+  const carryForward = annualTargetCompleted ? extraCarried : unusedPreviousCarry + extraCarried;
 
-  // 8. Totals for this cycle
-  const totalSalaryPaid = round2(previous.totalSalaryPaid + salaryEarned);
+  // 8. Totals for this cycle — an Option B commission is taken out of the annual salary
+  const totalSalaryPaid = round2(previous.totalSalaryPaid + salaryEarned + extraCommission);
 
   // 9. Refresh annualTarget / annualSalary when the annual target is completed or the 12-month cycle ends
   const cycleRefreshed = annualTargetCompleted || cycleMonth >= 12;
@@ -349,6 +387,8 @@ export function calculateMonthlySalary(
     actualAchievement,
     achievementPercentage: round2(achievementPercentage),
     extraAchievement,
+    extraAchievementOption: extra.option,
+    extraCommission,
     monthlySalary,
     salaryEarned,
     annualTarget,
@@ -369,9 +409,13 @@ export function calculateAchieveSalaryCatB(basicSalary: number, otherOffer: numb
   return basicSalary + (otherOffer || 0);
 }
 
-/** No-pay deduction: 0.5-day grace, daily rate = basic/25 */
-export function calculateNoPayDeduction(nopayDays: number, basicSalary: number): number {
-  if (nopayDays > 0) return (basicSalary / WORKING_DAYS_PER_MONTH) * (nopayDays - 0.5);
+/** No-pay deduction: 0.5-day grace, daily rate = basic / workingDays (25; Watcher 30) */
+export function calculateNoPayDeduction(
+  nopayDays: number,
+  basicSalary: number,
+  workingDays: number = WORKING_DAYS_PER_MONTH
+): number {
+  if (nopayDays > 0) return (basicSalary / workingDays) * (nopayDays - 0.5);
   return 0;
 }
 
@@ -434,7 +478,10 @@ export function calculatePaysheet(input: PaysheetInput): PaysheetResult {
     const previous = input.previousState && input.previousState.role === roleCode
       ? input.previousState
       : initialSalesState(roleCode);
-    const cycle = calculateMonthlySalary(roleCode, input.achievementAmount || 0, previous);
+    const cycle = calculateMonthlySalary(roleCode, input.achievementAmount || 0, previous, {
+      option: input.extraAchievementOption ?? "carry_forward",
+      commission: input.extraCommission || 0,
+    });
 
     // basicSalary = fixed monthly salary — the rate for no-pay / late deductions
     const basicSalary = saleConfig.monthlySalary;
@@ -442,7 +489,8 @@ export function calculatePaysheet(input: PaysheetInput): PaysheetResult {
     const generalAllowance = input.generalAllowance || 0;
     const otherOffer = input.otherOffer || 0;
     const customEarningAmount = input.customEarningAmount || 0;
-    const grossSalary = achievedSalary + generalAllowance + otherOffer + customEarningAmount;
+    const extraCommission = cycle.extraCommission;
+    const grossSalary = achievedSalary + generalAllowance + otherOffer + customEarningAmount + extraCommission;
     const nopayDeduction = calculateNoPayDeduction(input.nopayDays, basicSalary);
     const lateDeduction = calculateLateDeduction(input.lateHours, input.lateMinutes, basicSalary);
     const epf = calculateEPF(achievedSalary, input.epfAvailability);
@@ -465,6 +513,9 @@ export function calculatePaysheet(input: PaysheetInput): PaysheetResult {
       achievementPct: cycle.achievementPercentage / 100,
       orc: 0,
       customEarningAmount,
+      extraAchievement: cycle.extraAchievement,
+      extraAchievementOption: cycle.extraAchievementOption,
+      extraCommission,
       grossSalary,
       nopayDeduction,
       lateDeduction,
@@ -498,7 +549,7 @@ export function calculatePaysheet(input: PaysheetInput): PaysheetResult {
     const generalAllowance = roleConfig.fixedAllowance || 0;
     const achievedSalary =
       calculateAchieveSalaryCatB(basicSalary, otherOffer) + customEarningAmount + vehicleAllowance + fuelAllowance + generalAllowance;
-    const nopayDeduction = calculateNoPayDeduction(input.nopayDays, basicSalary);
+    const nopayDeduction = calculateNoPayDeduction(input.nopayDays, basicSalary, roleConfig.workingDays);
     const lateDeduction = calculateLateDeduction(input.lateHours, input.lateMinutes, basicSalary);
     const epf = calculateEPF(basicSalary, input.epfAvailability);
     const etf = calculateETF(basicSalary, input.epfAvailability);
