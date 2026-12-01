@@ -1,5 +1,5 @@
 generator client {
-  provider = "prisma-client-js"
+  provider   = "prisma-client-js"
   engineType = "node"
 }
 
@@ -22,21 +22,21 @@ model Admin {
 // ── Users (Employees) ────────────────────────────────────────
 
 model User {
-  codeNo      String  @id @map("code_no") @db.VarChar(50)
-  firstName   String  @map("first_name") @db.VarChar(200)
-  lastName    String  @map("last_name") @db.VarChar(200)
-  email       String  @unique @db.VarChar(300)
-  phone       String  @default("") @db.VarChar(50)
-  branch      String  @default("") @db.VarChar(200)
-  role        String  @default("") @db.VarChar(100)
-  designation String  @default("") @db.VarChar(200)
-  joinDate    String  @default("") @map("join_date") @db.VarChar(20)
-  bankAccount String  @default("") @map("bank_account") @db.VarChar(100)
-  bankName    String  @default("") @map("bank_name") @db.VarChar(200)
-  basicSalary Decimal @default(0) @map("basic_salary") @db.Decimal(12, 2)
-  allowances  Decimal @default(0) @db.Decimal(12, 2)
-  deductions  Decimal @default(0) @db.Decimal(12, 2)
-  status      String  @default("active") @db.VarChar(20)
+  codeNo      String   @id @map("code_no") @db.VarChar(50)
+  firstName   String   @map("first_name") @db.VarChar(200)
+  lastName    String   @map("last_name") @db.VarChar(200)
+  email       String   @unique @db.VarChar(300)
+  phone       String   @default("") @db.VarChar(50)
+  branch      String   @default("") @db.VarChar(200)
+  role        String   @default("") @db.VarChar(100)
+  designation String   @default("") @db.VarChar(200)
+  joinDate    String   @default("") @map("join_date") @db.VarChar(20)
+  bankAccount String   @default("") @map("bank_account") @db.VarChar(100)
+  bankName    String   @default("") @map("bank_name") @db.VarChar(200)
+  basicSalary Decimal  @default(0) @map("basic_salary") @db.Decimal(12, 2)
+  allowances  Decimal  @default(0) @db.Decimal(12, 2)
+  deductions  Decimal  @default(0) @db.Decimal(12, 2)
+  status      String   @default("active") @db.VarChar(20)
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz()
 
@@ -52,18 +52,18 @@ model User {
 // ── Payroll Records ──────────────────────────────────────────
 
 model PayrollRecord {
-  id          String  @id @db.VarChar(100)
-  codeNo      String  @map("code_no") @db.VarChar(50)
-  userName    String  @map("user_name") @db.VarChar(400)
-  period      String  @db.VarChar(20)
-  basicSalary Decimal @default(0) @map("basic_salary") @db.Decimal(12, 2)
-  allowances  Decimal @default(0) @db.Decimal(12, 2)
-  deductions  Decimal @default(0) @db.Decimal(12, 2)
-  tax         Decimal @default(0) @db.Decimal(12, 2)
-  grossSalary Decimal @default(0) @map("gross_salary") @db.Decimal(12, 2)
-  netSalary   Decimal @default(0) @map("net_salary") @db.Decimal(12, 2)
-  branch      String  @default("") @db.VarChar(200)
-  designation String  @default("") @db.VarChar(200)
+  id          String   @id @db.VarChar(100)
+  codeNo      String   @map("code_no") @db.VarChar(50)
+  userName    String   @map("user_name") @db.VarChar(400)
+  period      String   @db.VarChar(20)
+  basicSalary Decimal  @default(0) @map("basic_salary") @db.Decimal(12, 2)
+  allowances  Decimal  @default(0) @db.Decimal(12, 2)
+  deductions  Decimal  @default(0) @db.Decimal(12, 2)
+  tax         Decimal  @default(0) @db.Decimal(12, 2)
+  grossSalary Decimal  @default(0) @map("gross_salary") @db.Decimal(12, 2)
+  netSalary   Decimal  @default(0) @map("net_salary") @db.Decimal(12, 2)
+  branch      String   @default("") @db.VarChar(200)
+  designation String   @default("") @db.VarChar(200)
   generatedAt DateTime @default(now()) @map("generated_at") @db.Timestamptz()
 
   user User @relation(fields: [codeNo], references: [codeNo], onDelete: Cascade)
@@ -78,11 +78,11 @@ model PayrollRecord {
 // ── Monthly Paysheets ────────────────────────────────────────
 
 model MonthlyPaysheet {
-  id              String  @id @db.VarChar(100)
-  codeNo          String  @map("code_no") @db.VarChar(50)
-  payMonth        String  @map("pay_month") @db.VarChar(10)
-  role            String  @db.VarChar(100)
-  monthsOfService Int     @default(0) @map("months_of_service")
+  id              String @id @db.VarChar(100)
+  codeNo          String @map("code_no") @db.VarChar(50)
+  payMonth        String @map("pay_month") @db.VarChar(10)
+  role            String @db.VarChar(100)
+  monthsOfService Int    @default(0) @map("months_of_service")
 
   achieve               Decimal @default(0) @db.Decimal(15, 2)
   allowance             Decimal @default(0) @db.Decimal(12, 2)
@@ -117,15 +117,15 @@ model MonthlyPaysheet {
   netSalary        Decimal @default(0) @map("net_salary") @db.Decimal(12, 2)
 
   // Sales (Category A) annual cycle — values for this month; cycle = 0 means "no cycle data"
-  cycle                 Int     @default(0)
-  cycleMonth            Int     @default(0) @map("cycle_month")
-  prevCarryForward      Decimal @default(0) @map("prev_carry_forward") @db.Decimal(15, 2)
-  carryForward          Decimal @default(0) @map("carry_forward") @db.Decimal(15, 2)
-  totalAchieved         Decimal @default(0) @map("total_achieved") @db.Decimal(15, 2)
-  totalSalaryPaid       Decimal @default(0) @map("total_salary_paid") @db.Decimal(15, 2)
-  remainingTarget       Decimal @default(0) @map("remaining_target") @db.Decimal(15, 2)
-  remainingSalary       Decimal @default(0) @map("remaining_salary") @db.Decimal(15, 2)
-  annualTargetCompleted Boolean @default(false) @map("annual_target_completed")
+  cycle                  Int     @default(0)
+  cycleMonth             Int     @default(0) @map("cycle_month")
+  prevCarryForward       Decimal @default(0) @map("prev_carry_forward") @db.Decimal(15, 2)
+  carryForward           Decimal @default(0) @map("carry_forward") @db.Decimal(15, 2)
+  totalAchieved          Decimal @default(0) @map("total_achieved") @db.Decimal(15, 2)
+  totalSalaryPaid        Decimal @default(0) @map("total_salary_paid") @db.Decimal(15, 2)
+  remainingTarget        Decimal @default(0) @map("remaining_target") @db.Decimal(15, 2)
+  remainingSalary        Decimal @default(0) @map("remaining_salary") @db.Decimal(15, 2)
+  annualTargetCompleted  Boolean @default(false) @map("annual_target_completed")
   // Achievement above this month's target, and what was done with it:
   // "carry_forward" (Option A) or "commission" (Option B — extraCommission paid, taken from the annual salary)
   extraAchievement       Decimal @default(0) @map("extra_achievement") @db.Decimal(15, 2)
